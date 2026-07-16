@@ -1,0 +1,4 @@
+ive initialized the project and added all the skills and desgin requiremnens from the web desgin files and vercel design md file i need you to make a HD Wallet of Web3 using the design.md file take the ui context reference from there an make the ui 
+
+i want you make a wallet interface just a interface no login logout pages just single page app where there is option to fenerate the seedphrase and then used it to make multiple account which have thier own unique private and public keypair
+

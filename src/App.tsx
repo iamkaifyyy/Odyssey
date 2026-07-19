@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import * as bip39 from "bip39";
 import { HDNodeWallet } from "ethers";
 import { derivePath } from "ed25519-hd-key";
@@ -49,8 +49,52 @@ function App() {
   });
 
   // Derived Accounts
-  const [ethAccounts, setEthAccounts] = useState<Account[]>([]);
-  const [solAccounts, setSolAccounts] = useState<Account[]>([]);
+  const ethAccounts = useMemo<Account[]>(() => {
+    if (!mnemonic) return [];
+    try {
+      const seed = bip39.mnemonicToSeedSync(mnemonic);
+      const newEth: Account[] = [];
+      const masterNode = HDNodeWallet.fromSeed(seed);
+      for (let i = 0; i < ethCount; i++) {
+        const path = `m/44'/60'/0'/0/${i}`;
+        const child = masterNode.derivePath(path);
+        newEth.push({
+          index: i,
+          path,
+          publicKey: child.address,
+          privateKey: child.privateKey,
+        });
+      }
+      return newEth;
+    } catch (err) {
+      console.error("Failed to derive Ethereum accounts", err);
+      return [];
+    }
+  }, [mnemonic, ethCount]);
+
+  const solAccounts = useMemo<Account[]>(() => {
+    if (!mnemonic) return [];
+    try {
+      const seed = bip39.mnemonicToSeedSync(mnemonic);
+      const newSol: Account[] = [];
+      const seedHex = seed.toString("hex");
+      for (let i = 0; i < solCount; i++) {
+        const path = `m/44'/501'/${i}'/0'`;
+        const derived = derivePath(path, seedHex);
+        const keypair = Keypair.fromSeed(derived.key);
+        newSol.push({
+          index: i,
+          path,
+          publicKey: keypair.publicKey.toBase58(),
+          privateKey: bs58.encode(keypair.secretKey),
+        });
+      }
+      return newSol;
+    } catch (err) {
+      console.error("Failed to derive Solana accounts", err);
+      return [];
+    }
+  }, [mnemonic, solCount]);
 
   // Navigation & Form State
   const [activeTab, setActiveTab] = useState<"eth" | "sol">("eth");
@@ -84,52 +128,6 @@ function App() {
   useEffect(() => {
     localStorage.setItem("odyssey_sol_count", solCount.toString());
   }, [solCount]);
-
-  // Derive accounts when mnemonic or count changes
-  useEffect(() => {
-    if (!mnemonic) {
-      setEthAccounts([]);
-      setSolAccounts([]);
-      return;
-    }
-
-    try {
-      const seed = bip39.mnemonicToSeedSync(mnemonic);
-
-      // Derive Ethereum accounts using BIP-44 path: m/44'/60'/0'/0/index
-      const newEth: Account[] = [];
-      const masterNode = HDNodeWallet.fromSeed(seed);
-      for (let i = 0; i < ethCount; i++) {
-        const path = `m/44'/60'/0'/0/${i}`;
-        const child = masterNode.derivePath(path);
-        newEth.push({
-          index: i,
-          path,
-          publicKey: child.address,
-          privateKey: child.privateKey,
-        });
-      }
-      setEthAccounts(newEth);
-
-      // Derive Solana accounts using standard path: m/44'/501'/index'/0'
-      const newSol: Account[] = [];
-      const seedHex = seed.toString("hex");
-      for (let i = 0; i < solCount; i++) {
-        const path = `m/44'/501'/${i}'/0'`;
-        const derived = derivePath(path, seedHex);
-        const keypair = Keypair.fromSeed(derived.key);
-        newSol.push({
-          index: i,
-          path,
-          publicKey: keypair.publicKey.toBase58(),
-          privateKey: bs58.encode(keypair.secretKey),
-        });
-      }
-      setSolAccounts(newSol);
-    } catch (err) {
-      console.error("Failed to derive accounts", err);
-    }
-  }, [mnemonic, ethCount, solCount]);
 
   // Actions
   const handleGenerateWallet = () => {
@@ -219,7 +217,7 @@ function App() {
               <div className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-blue-500 dark:border-black" />
             </div>
             <span className="font-mono text-sm font-semibold tracking-wider uppercase">
-              odyssey<span className="text-blue-500 font-sans font-bold">.wallet</span>
+              odyssey
             </span>
           </div>
 
